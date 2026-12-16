@@ -1,0 +1,40 @@
+name: Compilar y publicar Ludium
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Validar versión y fijar repositorio oficial
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Etiqueta inválida' }
+          $source = Get-Content updates.py -Raw
+          if (!$source.Contains("VERSION='$version'")) { throw 'Actualiza VERSION en updates.py' }
+          if (!(Get-Content Ludium.iss -Raw).Contains("AppVersion=$version")) { throw 'Actualiza AppVersion en Ludium.iss' }
+          $source = $source -replace "(?m)^DEFAULT_REPO=.*$", "DEFAULT_REPO='$env:GITHUB_REPOSITORY'"
+          Set-Content updates.py $source -Encoding utf8
+      - name: Instalar Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Compilar y probar
+        shell: cmd
+        run: Crear_Instalador.bat --ci
+      - name: Publicar versión
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME release/Ludium_Setup.exe --verify-tag --generate-notes --title "Ludium $env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo publicar' }
