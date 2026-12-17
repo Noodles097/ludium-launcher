@@ -12,9 +12,9 @@ class BackgroundTest(unittest.TestCase):
             self.assertFalse(background.config(d)['close_to_tray'])
             self.assertFalse(background.config(d)['startup'])
     def test_save(self):
-        with tempfile.TemporaryDirectory() as d, patch.object(background.os,'name','posix'):
-            # On Windows pathlib must retain its native implementation.
-            with patch.object(background,'Path',type(__import__('pathlib').Path(d))):
+        with tempfile.TemporaryDirectory() as d:
+            native_path=type(__import__('pathlib').Path(d))
+            with patch.object(background.os,'name','posix'), patch.object(background,'Path',native_path):
                 p=background.save(d,{'close_to_tray':True,'sync_hours':12})
                 self.assertTrue(p['close_to_tray'])
                 self.assertEqual(background.config(d)['sync_hours'],12)
