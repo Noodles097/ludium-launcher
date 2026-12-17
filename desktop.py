@@ -82,23 +82,31 @@ class DesktopAPI:
             return {'error': str(exc)}
 
 def main():
-    import webview
-    with gv.db() as c:
-        import smart
-        smart.backup(c,gv.DATA)
-        gv.scan(c)
-    server = gv.ThreadingHTTPServer(('127.0.0.1', 0), gv.Handler)
-    worker = threading.Thread(target=server.serve_forever, daemon=True)
-    worker.start()
+    import webview, background, sys
+    instance = background.SingleInstance()
+    if not instance.acquire():
+        return
+    server = None
+    service = None
     try:
+        # Initialize schema before accepting local requests; no launcher scan here.
+        with gv.db(): pass
+        server = gv.ThreadingHTTPServer(('127.0.0.1', 0), gv.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
         api = DesktopAPI()
         server.desktop_api = api
-        api.window = webview.create_window('Ludium Launcher v0.27.0', f'http://127.0.0.1:{server.server_port}/', js_api=api, width=1440, height=900, min_size=(850, 600), background_color='#10131b', maximized=True)
-        webview.start(gui='edgechromium', debug=False)
+        service = background.Service(gv)
+        api.background = service
+        api.window = webview.create_window('Ludium Launcher v0.28.0', f'http://127.0.0.1:{server.server_port}/', js_api=api, width=1440, height=900, min_size=(850, 600), background_color='#10131b', maximized=True)
+        service.attach(api.window, instance)
+        webview.start(service.start, gui='edgechromium', debug=False)
     finally:
-        server.shutdown()
-        server.server_close()
-        worker.join(timeout=3)
+        if service: service.stop()
+        if server:
+            server.shutdown()
+            server.server_close()
+        instance.close()
 
 if __name__ == '__main__':
     import sys
