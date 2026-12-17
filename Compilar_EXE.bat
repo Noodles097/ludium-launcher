@@ -14,7 +14,7 @@ set "STEP=Ejecutar pruebas automatizadas"
 set "STEP=Compilar motor Epic"
 "%PY%" -m PyInstaller --noconfirm --clean --onedir --name GameVaultWorker --collect-all legendary --collect-all requests --collect-all webview --collect-all pythonnet --distpath dist-worker worker.py || goto fail
 set "STEP=Compilar Ludium"
-"%PY%" -m PyInstaller --noconfirm --clean --onedir --windowed --name Ludium --icon ludium.ico --add-data "index.html;." --add-data "console_ocr.ps1;." --collect-all webview --collect-all pythonnet --collect-all howlongtobeatpy --distpath dist desktop.py || goto fail
+"%PY%" -m PyInstaller --noconfirm --clean --onedir --windowed --name Ludium --hidden-import pystray._win32 --icon ludium.ico --add-data "index.html;." --add-data "console_ocr.ps1;." --collect-all webview --collect-all pythonnet --collect-all howlongtobeatpy --distpath dist desktop.py || goto fail
 set "STEP=Copiar y verificar ejecutables"
 xcopy /E /I /Y "dist-worker\GameVaultWorker" "dist\Ludium\worker" >nul || goto fail
 if not exist "dist\Ludium\worker\GameVaultWorker.exe" goto fail
