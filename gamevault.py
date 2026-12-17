@@ -500,13 +500,26 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n=int(self.headers.get('Content-Length','0')); assert 0<n<100000
             a=json.loads(self.rfile.read(n)); path=self.path
+            if path in ('/api/background_status','/api/background_save','/api/background_quit'):
+                import background
+                desktop=getattr(self.server,'desktop_api',None)
+                service=getattr(desktop,'background',None)
+                if path.endswith('_status'): return self.reply(200,{**background.config(DATA),'desktop':bool(service)})
+                if not service: raise ValueError('Disponible en modo escritorio.')
+                if path.endswith('_save'):
+                    result=background.save(DATA,a); service.wake.set(); return self.reply(200,result)
+                self.reply(200,{'ok':True}); threading.Timer(.3,service.quit).start(); return
             if path in ('/api/update_status','/api/update_config','/api/update_check','/api/update_install'):
                 import updates
                 if path.endswith('_status'): result={**updates.config(DATA),'version':updates.VERSION}
                 elif path.endswith('_config'): result=updates.save(DATA,a.get('repo'),a.get('automatic',True))
                 elif path.endswith('_check'):
                     repo=updates.config(DATA)['repo']; result=updates.check(repo) if repo else {'available':False,'message':'Configura el repositorio de publicaciones.'}
-                else: result=updates.install(DATA,a.get('tag'))
+                else:
+                    result=updates.install(DATA,a.get('tag'))
+                    desktop=getattr(self.server,'desktop_api',None)
+                    service=getattr(desktop,'background',None)
+                    if service: threading.Timer(1,service.quit).start()
                 return self.reply(200,result)
             if path=='/api/cover_search':
                 with db() as c:
