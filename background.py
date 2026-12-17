@@ -114,7 +114,7 @@ class Service:
                 pystray.MenuItem('Abrir Ludium',self.show,default=True),
                 pystray.MenuItem('Comprobar avisos',self.request_alerts),
                 pystray.MenuItem('Salir de Ludium',self.quit)))
-            self.tray.run_detached()
+            threading.Thread(target=self.tray.run,daemon=True).start()
             if '--minimized' in sys.argv and config(self.gv.DATA)['minimized']:
                 self.window.hide()
         except Exception:
