@@ -240,3 +240,12 @@ GamerPower sin clave, atribución mediante enlace activo, caché en memoria de 1
 
 ## v0.27.0 — Actualizaciones
 Consulta ACTUALIZACIONES.md para configurar GitHub Releases y compilación automática en Windows.
+
+## v0.28.0 — Inicio, fichas y segundo plano
+
+- Inicio: acceso directo a Jugar en tarjetas de títulos instalados.
+- Fichas reorganizadas por secciones y cierre superior en próximos lanzamientos.
+- Centro de notificaciones con filtros y preferencias.
+- Inicio opcional con Windows, bandeja y comprobaciones en segundo plano; el cierre a bandeja está desactivado por defecto.
+- Carga inicial diferida, paginación y búsqueda con espera breve. Se priorizan las carátulas locales.
+- Instalación sobre v0.27.0 mediante Ajustes > Actualizaciones. Las pruebas automatizadas no sustituyen una prueba de uso real en Windows.
