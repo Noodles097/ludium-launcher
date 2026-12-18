@@ -8,12 +8,14 @@ from contextlib import closing
 import credentials
 import alerts
 import local_covers
+import activity
 
 def schema(c):
     alerts.schema(c)
     c.execute('CREATE TABLE IF NOT EXISTS game_meta(id TEXT PRIMARY KEY, payload TEXT NOT NULL, rating INTEGER, favorite INTEGER DEFAULT 0)')
     c.execute('CREATE TABLE IF NOT EXISTS wishlist(id TEXT PRIMARY KEY, payload TEXT NOT NULL, target REAL)')
     c.execute('CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY, game_id TEXT NOT NULL, started TEXT NOT NULL, ended TEXT, seconds INTEGER)')
+    activity.schema(c)
 
 def norm(s):
     return ' '.join(re.findall(r'\w+',unicodedata.normalize('NFKC',s.replace('™','').replace('®','')).casefold()))
@@ -138,14 +140,10 @@ def action(c,data,path,a):
             if target is not None and not 0<=target<=100000: raise ValueError('Precio no válido.')
             c.execute('INSERT INTO wishlist VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,target=excluded.target',(str(a['id']),json.dumps(a['payload']),target))
         return {}
-    if path=='smart_data': return {'meta':{r['id']:{**json.loads(r['payload']),'personal_rating':r['rating'],'favorite':r['favorite']} for r in c.execute('SELECT * FROM game_meta')},'wishlist':[{'id':r['id'],'game':json.loads(r['payload']),'target':r['target']} for r in c.execute('SELECT * FROM wishlist')],'sessions':[dict(r) for r in c.execute('SELECT * FROM sessions ORDER BY started DESC LIMIT 1000')]}
-    if path=='smart_session':
-        ident=a['id']; now=datetime.now(timezone.utc).isoformat(); row=c.execute('SELECT * FROM sessions WHERE game_id=? AND ended IS NULL ORDER BY id DESC LIMIT 1',(ident,)).fetchone()
-        if a.get('stop'):
-            if not row: raise ValueError('No hay sesión iniciada.')
-            seconds=max(0,int((datetime.fromisoformat(now)-datetime.fromisoformat(row['started'])).total_seconds())); c.execute('UPDATE sessions SET ended=?,seconds=? WHERE id=?',(now,seconds,row['id']))
-        elif not row: c.execute('INSERT INTO sessions(game_id,started) VALUES(?,?)',(ident,now))
-        return {}
+    if path=='smart_data': return {'meta':{r['id']:{**json.loads(r['payload']),'personal_rating':r['rating'],'favorite':r['favorite']} for r in c.execute('SELECT * FROM game_meta')},'wishlist':[{'id':r['id'],'game':json.loads(r['payload']),'target':r['target']} for r in c.execute('SELECT * FROM wishlist')],'sessions':[dict(r) for r in c.execute('SELECT * FROM sessions ORDER BY started DESC LIMIT 1000')],'open_sessions':[dict(r) for r in c.execute('SELECT * FROM sessions WHERE ended IS NULL ORDER BY interrupted,started DESC')],'session_totals':{r[0]:r[1] for r in c.execute('SELECT game_id,sum(seconds) FROM sessions WHERE ended IS NOT NULL AND seconds>=0 GROUP BY game_id')}}
+    if path=='smart_session': return activity.timer(c,a)
+    if path=='smart_activity': return activity.query(c,a)
+    if path=='smart_session_manage': return activity.modify(c,a)
     cfg=config(data)
     if path=='smart_catalog':return catalog(cfg,a)
     if path=='smart_grids':return grids(cfg,a['name'])
@@ -157,15 +155,16 @@ def action(c,data,path,a):
 def track_process(c,data,ident,process):
     """Record only the lifetime of a directly spawned executable, not URI launchers."""
     import threading
-    if c.execute('SELECT 1 FROM sessions WHERE game_id=? AND ended IS NULL',(ident,)).fetchone(): return
     started=datetime.now(timezone.utc).isoformat(); clock=time.monotonic()
-    session=c.execute('INSERT INTO sessions(game_id,started) VALUES(?,?)',(ident,started)).lastrowid
+    cursor=c.execute("INSERT INTO sessions(game_id,started,source) SELECT ?,?,'process' WHERE NOT EXISTS (SELECT 1 FROM sessions WHERE game_id=? AND ended IS NULL AND interrupted=0)",(ident,started,ident))
+    if not cursor.rowcount: return
+    session=cursor.lastrowid
     c.commit()
     def wait():
         try:
             process.wait(); elapsed=max(0,int(time.monotonic()-clock))
             with closing(sqlite3.connect(data/'library.sqlite3',timeout=15)) as conn, conn:
-                conn.execute('UPDATE sessions SET ended=?,seconds=? WHERE id=? AND ended IS NULL',(datetime.now(timezone.utc).isoformat(),elapsed,session))
+                conn.execute('UPDATE sessions SET ended=?,seconds=? WHERE id=? AND started=? AND interrupted=0 AND ended IS NULL',(datetime.now(timezone.utc).isoformat(),elapsed,session,started))
         except Exception: pass
     threading.Thread(target=wait,daemon=True).start()
 
@@ -205,3 +204,4 @@ def deal_action(c,data,path,a):
             if row and json.loads(row[0]).get('name')==name: ident=alerts.prefs(c,str(a['wish_id']))[0].get('itad_id')
         return card_price(cfg,name,ident,bool(a.get('force')))
     raise ValueError('Operación desconocida.')
+

@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
 from urllib.error import HTTPError
-VERSION='0.29.0'
+VERSION='0.30.0'
 DEFAULT_REPO='Noodles097/ludium-launcher'  # Set in the source before building the first distributed installer.
 MAX_SIZE=1024**3
 LOCK=threading.Lock()
@@ -87,6 +87,7 @@ def install(data,tag):
 
 
 CHANGELOG = {
+    '0.30.0': 'Estadísticas de actividad, sesiones corregibles, filtros y orden de la biblioteca.',
     '0.29.0': 'Copias con imágenes, restauración segura, caché persistente, mejoras de segundo plano e historial de versiones.',
     '0.28.0': 'Inicio, notificaciones, fichas y ejecución en segundo plano.',
     '0.27.0': 'Actualizaciones integradas desde GitHub.'

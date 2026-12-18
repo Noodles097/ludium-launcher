@@ -1,7 +1,7 @@
 [Setup]
 AppId=LudiumLauncher.LocalDesktop
 AppName=Ludium Launcher
-AppVersion=0.29.0
+AppVersion=0.30.0
 DefaultDirName={localappdata}\Programs\Ludium Launcher
 DefaultGroupName=Ludium Launcher
 DisableProgramGroupPage=yes

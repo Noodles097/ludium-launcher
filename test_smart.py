@@ -3,7 +3,7 @@ from pathlib import Path
 import smart
 class SmartTests(unittest.TestCase):
  def setUp(self):
-  self.c=sqlite3.connect(':memory:');self.addCleanup(self.c.close);self.c.row_factory=sqlite3.Row;smart.schema(self.c)
+  self.c=sqlite3.connect(':memory:');self.addCleanup(self.c.close);self.c.row_factory=sqlite3.Row;smart.schema(self.c);self.c.execute('CREATE TABLE games(id TEXT PRIMARY KEY,name TEXT,platform TEXT)');self.c.execute("INSERT INTO games VALUES('g','Game','Steam')")
  def test_norm(self): self.assertEqual(smart.norm('Test™: Game'),smart.norm('Test Game'))
  def test_wish(self):
   smart.action(self.c,None,'smart_wish',{'id':1,'payload':{'name':'Game'},'target':12});self.assertEqual(smart.action(self.c,None,'smart_data',{})['wishlist'][0]['target'],12)
@@ -54,3 +54,4 @@ class SmartTests(unittest.TestCase):
    self.assertEqual(smart.card_price({'itad':'key'},'Game')['status'],'ok')
    smart.card_price({'itad':'key'},'Game');self.assertEqual(detail.call_count,1)
    self.assertEqual(smart.card_price({'itad':'key'},'Different')['status'],'unmatched')
+

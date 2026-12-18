@@ -653,7 +653,10 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler); url=f'http://127.0.0.1:{server.server_port}/'
-    with db() as c: scan(c)
+    import activity
+    with db() as c:
+        activity.recover(c)
+        scan(c)
     print('GameVault: '+url+' — Cierra esta ventana para detener la aplicación.',flush=True)
     threading.Timer(.3,lambda:webbrowser.open(url)).start()
     try: server.serve_forever()

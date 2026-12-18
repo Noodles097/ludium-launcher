@@ -93,7 +93,8 @@ def main():
         import backups, updates
         backups.apply_pending(gv.DATA)
         updates.record_version(gv.DATA)
-        with gv.db(): pass
+        import activity
+        with gv.db() as c: activity.recover(c)
         server = gv.ThreadingHTTPServer(('127.0.0.1', 0), gv.Handler)
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
@@ -101,7 +102,7 @@ def main():
         server.desktop_api = api
         service = background.Service(gv)
         api.background = service
-        api.window = webview.create_window('Ludium Launcher v0.29.0', f'http://127.0.0.1:{server.server_port}/', js_api=api, width=1440, height=900, min_size=(850, 600), background_color='#10131b', maximized=True)
+        api.window = webview.create_window('Ludium Launcher v0.30.0', f'http://127.0.0.1:{server.server_port}/', js_api=api, width=1440, height=900, min_size=(850, 600), background_color='#10131b', maximized=True)
         service.attach(api.window, instance)
         webview.start(service.start, gui='edgechromium', debug=False)
     finally:
