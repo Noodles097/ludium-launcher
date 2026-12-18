@@ -1,7 +1,7 @@
 [Setup]
 AppId=LudiumLauncher.LocalDesktop
 AppName=Ludium Launcher
-AppVersion=0.28.0
+AppVersion=0.29.0
 DefaultDirName={localappdata}\Programs\Ludium Launcher
 DefaultGroupName=Ludium Launcher
 DisableProgramGroupPage=yes
@@ -29,3 +29,4 @@ Name: "{autoprograms}\Ludium Launcher"; Filename: "{app}\Ludium.exe"; WorkingDir
 Name: "{autodesktop}\Ludium Launcher"; Filename: "{app}\Ludium.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 [Run]
 Filename: "{app}\Ludium.exe"; Description: "Abrir Ludium Launcher"; Flags: nowait postinstall skipifsilent
+

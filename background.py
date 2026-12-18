@@ -97,6 +97,13 @@ class Service:
     def quit(self, *_):
         self.exiting = True
         self.stopped.set()
+        self.wake.set()
+        # Auxiliary shop windows must not keep the app alive after exit.
+        import webview
+        for window in list(webview.windows):
+            if window is not self.window:
+                try: window.destroy()
+                except Exception: LOG.exception("Error al cerrar ventana auxiliar")
         self.window.destroy()
     def request_alerts(self, *_):
         self.manual.set()
@@ -129,19 +136,27 @@ class Service:
             try: self.tray.stop()
             except Exception: LOG.exception('Error al cerrar bandeja')
     def loop(self):
-        import alerts, smart
+        import alerts, backups, image_cache
         # Let the UI load before disk and network work.
         if self.stopped.wait(3): return
         try:
+            backups.daily(self.gv.DATA)
+            image_cache.prune(self.gv.DATA)
+        except Exception: LOG.exception('Copia o caché inicial')
+        try:
             with self.gv.db() as c:
-                smart.backup(c,self.gv.DATA)
                 self.gv.scan(c)
-        except Exception: LOG.exception('Mantenimiento inicial')
+        except Exception: LOG.exception('Detección inicial')
         first = True
         last_sync = time.time()
+        last_maintenance = time.monotonic()
         while not self.stopped.is_set():
             try:
                 now = time.time()
+                if time.monotonic()-last_maintenance>=3600:
+                    last_maintenance=time.monotonic()
+                    backups.daily(self.gv.DATA)
+                    image_cache.prune(self.gv.DATA)
                 with self.gv.db() as c:
                     p = {**alerts.PREF, **alerts.get(c,'prefs',{})}
                     last = alerts.get(c,'last',0)
@@ -155,5 +170,6 @@ class Service:
                     last_sync = now
                     with self.gv.db() as c: self.gv.sync_all(c)
             except Exception: LOG.exception('Comprobación de segundo plano')
-            self.wake.wait(60)
+            self.wake.wait(120)
             self.wake.clear()
+

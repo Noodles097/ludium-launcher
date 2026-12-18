@@ -90,6 +90,9 @@ def main():
     service = None
     try:
         # Initialize schema before accepting local requests; no launcher scan here.
+        import backups, updates
+        backups.apply_pending(gv.DATA)
+        updates.record_version(gv.DATA)
         with gv.db(): pass
         server = gv.ThreadingHTTPServer(('127.0.0.1', 0), gv.Handler)
         worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -98,7 +101,7 @@ def main():
         server.desktop_api = api
         service = background.Service(gv)
         api.background = service
-        api.window = webview.create_window('Ludium Launcher v0.28.0', f'http://127.0.0.1:{server.server_port}/', js_api=api, width=1440, height=900, min_size=(850, 600), background_color='#10131b', maximized=True)
+        api.window = webview.create_window('Ludium Launcher v0.29.0', f'http://127.0.0.1:{server.server_port}/', js_api=api, width=1440, height=900, min_size=(850, 600), background_color='#10131b', maximized=True)
         service.attach(api.window, instance)
         webview.start(service.start, gui='edgechromium', debug=False)
     finally:
@@ -126,3 +129,4 @@ if __name__ == '__main__':
         log = gv.DATA / 'desktop-error.log'
         log.write_text(traceback.format_exc(), encoding='utf-8')
         ctypes.windll.user32.MessageBoxW(None, f'No se pudo iniciar Ludium Launcher. Comprueba WebView2 y consulta:\n{log}', 'Ludium Launcher', 0x10)
+

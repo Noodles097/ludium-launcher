@@ -1,10 +1,12 @@
 import os, re, json, sqlite3, secrets, threading, webbrowser, subprocess, sys, uuid
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit, quote, urlencode
+from urllib.parse import urlsplit, quote, urlencode, parse_qs
 import base64
 import hashlib
 import credentials
+import backups
+import image_cache
 import onboarding
 import stores
 import ea_store
@@ -182,9 +184,9 @@ def db():
     c.execute("CREATE TABLE IF NOT EXISTS onboarding(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
     smart.schema(c)
     # Upgrade legacy web targets without touching personal metadata.
-    for row in c.execute("SELECT id FROM games WHERE source='gog' AND platform='GOG' AND installed=0").fetchall():
+    for row in c.execute("SELECT id FROM games WHERE source='gog' AND platform='GOG' AND installed=0 AND target IS NOT ('gog-library:' || substr(id,5))").fetchall():
         if re.fullmatch(r'gog:\d+',row['id']):
-            c.execute("UPDATE games SET target=? WHERE id=?",('gog-library:'+row['id'].split(':')[1],row['id']))
+            c.execute("UPDATE games SET target=? WHERE id=? AND target IS NOT ?",('gog-library:'+row['id'].split(':')[1],row['id'],'gog-library:'+row['id'].split(':')[1]))
     c.commit()
     return c
 
@@ -488,6 +490,11 @@ class Handler(BaseHTTPRequestHandler):
         if re.fullmatch(r'/covers/[a-f0-9]{64}\.(jpg|png|webp)',path):
             p=DATA/'covers'/path.rsplit('/',1)[1]
             if p.is_file(): return self.reply(200,p.read_bytes(),{'jpg':'image/jpeg','png':'image/png','webp':'image/webp'}[p.suffix[1:]])
+        if path=='/cached-image/'+TOKEN:
+            raw=parse_qs(urlsplit(self.path).query).get('url',[''])[0]
+            cached=image_cache.get(DATA,raw)
+            if cached: return self.reply(200,cached[0],cached[1])
+            return self.reply(404,{'error':'Imagen no disponible'})
         if path=='/api/categories' and self.headers.get('X-Token')==TOKEN:
             with db() as c: return self.reply(200,progress.categories(c))
         if path=='/api/settings' and self.headers.get('X-Token')==TOKEN:
@@ -500,6 +507,25 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n=int(self.headers.get('Content-Length','0')); assert 0<n<100000
             a=json.loads(self.rfile.read(n)); path=self.path
+            if path=='/api/backup_list': return self.reply(200,backups.list_backups(DATA))
+            if path=='/api/backup_create': return self.reply(200,backups.create(DATA))
+            if path=='/api/backup_folder':
+                if os.name!='nt': raise ValueError('Disponible en Windows.')
+                os.startfile(str(backups.folder(DATA)))
+                return self.reply(200,{'ok':True})
+            if path=='/api/backup_restore':
+                desktop=getattr(self.server,'desktop_api',None)
+                service=getattr(desktop,'background',None)
+                if not service or a.get('confirmed') is not True: raise ValueError('Confirma la restauración desde el escritorio.')
+                result=backups.schedule(DATA,a.get('file'))
+                self.reply(200,result)
+                threading.Timer(.5,service.quit).start()
+                return
+            if path=='/api/cache_stats': return self.reply(200,image_cache.stats(DATA))
+            if path=='/api/cache_clear': return self.reply(200,image_cache.clear(DATA))
+            if path=='/api/update_history':
+                import updates
+                return self.reply(200,updates.history(DATA))
             if path in ('/api/background_status','/api/background_save','/api/background_quit'):
                 import background
                 desktop=getattr(self.server,'desktop_api',None)
@@ -634,3 +660,4 @@ def main():
     except KeyboardInterrupt: pass
     finally: server.server_close()
 if __name__=='__main__': main()
+

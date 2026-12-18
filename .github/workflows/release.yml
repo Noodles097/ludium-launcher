@@ -3,6 +3,9 @@ on:
   push:
     tags: ['v*']
     branches: ['release/v*']
+concurrency:
+  group: ludium-release-${{ github.ref_name }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -39,9 +42,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $releaseArgs = @('--generate-notes')
+          if (Test-Path RELEASE_NOTES.md) { $releaseArgs = @('--notes-file','RELEASE_NOTES.md') }
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            gh release create $env:LUDIUM_TAG release/Ludium_Setup.exe --verify-tag --generate-notes --title "Ludium $env:LUDIUM_TAG"
+            gh release create $env:LUDIUM_TAG release/Ludium_Setup.exe --verify-tag @releaseArgs --title "Ludium $env:LUDIUM_TAG"
           } else {
-            gh release create $env:LUDIUM_TAG release/Ludium_Setup.exe --target $env:GITHUB_SHA --generate-notes --title "Ludium $env:LUDIUM_TAG"
+            gh release create $env:LUDIUM_TAG release/Ludium_Setup.exe --target $env:GITHUB_SHA @releaseArgs --title "Ludium $env:LUDIUM_TAG"
           }
           if ($LASTEXITCODE -ne 0) { throw 'No se pudo publicar' }
