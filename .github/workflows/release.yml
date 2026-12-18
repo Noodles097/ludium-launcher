@@ -2,6 +2,7 @@ name: Compilar y publicar Ludium
 on:
   push:
     tags: ['v*']
+    branches: ['release/v*']
 permissions:
   contents: read
 jobs:
@@ -18,7 +19,9 @@ jobs:
       - name: Validar versión y fijar repositorio oficial
         shell: pwsh
         run: |
-          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $tag = ($env:GITHUB_REF_NAME -split '/')[-1]
+          $version = $tag.Substring(1)
+          "LUDIUM_TAG=$tag" >> $env:GITHUB_ENV
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Etiqueta inválida' }
           $source = Get-Content updates.py -Raw
           if (!$source.Contains("VERSION='$version'")) { throw 'Actualiza VERSION en updates.py' }
@@ -36,5 +39,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME release/Ludium_Setup.exe --verify-tag --generate-notes --title "Ludium $env:GITHUB_REF_NAME"
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            gh release create $env:LUDIUM_TAG release/Ludium_Setup.exe --verify-tag --generate-notes --title "Ludium $env:LUDIUM_TAG"
+          } else {
+            gh release create $env:LUDIUM_TAG release/Ludium_Setup.exe --target $env:GITHUB_SHA --generate-notes --title "Ludium $env:LUDIUM_TAG"
+          }
           if ($LASTEXITCODE -ne 0) { throw 'No se pudo publicar' }
